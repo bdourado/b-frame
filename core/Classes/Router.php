@@ -156,6 +156,20 @@ class Router
         $showDetails = defined('DEBUG') && DEBUG === true;
 
         if ($isApi) {
+            // The global handler in loader.php never sees API errors, so log here
+            error_log(sprintf(
+                "[%s] %s in %s on line %d\n%s",
+                get_class($e),
+                $e->getMessage(),
+                $e->getFile(),
+                $e->getLine(),
+                $e->getTraceAsString()
+            ));
+
+            if (ob_get_length()) {
+                ob_clean(); // Drop partial output so the response is valid JSON
+            }
+
             header('Content-Type: application/json');
             echo json_encode([
                 'status' => 500,

@@ -1,11 +1,22 @@
-<Files .env>
-    Order allow,deny
-    Deny from all
-</Files>
+# BFrame - root .htaccess (only used if Apache's DocumentRoot is the project root).
+# Recommended: point DocumentRoot to /public and this file is never read.
+#
+# Nothing outside public/ is ever served: every request is mapped into public/,
+# so config.php, .env, app/, core/, logs/ and composer.json stay unreachable.
 
-RewriteEngine On
+<IfModule mod_authz_core.c>
+    # Deny dotfiles (.env, .git, ...) - Apache 2.4 syntax
+    <FilesMatch "^\.">
+        Require all denied
+    </FilesMatch>
+</IfModule>
 
-# Redirect all requests to public/index.php
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule ^(.*)$ public/index.php?path=$1 [L,QSA]
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block any path segment that starts with a dot (e.g. /.git/config)
+    RewriteRule (^|/)\. - [F,L]
+
+    # Send everything into public/ (public/.htaccess takes over from there)
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

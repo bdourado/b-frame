@@ -4,10 +4,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <meta name="description" content="<?= $title ?>">
+    <meta name="description" content="<?= e($title) ?>">
 
     <title>
-        <?= $title ?>
+        <?= e($title) ?>
     </title>
 
     <!-- Tailwind CSS -->
@@ -122,10 +122,10 @@
                         <?php endif; ?>
                     </div>
                     <h3 class="text-xl font-bold text-white mb-4">
-                        <?= $feature['title'] ?>
+                        <?= e($feature['title']) ?>
                     </h3>
                     <p class="text-slate-400 leading-relaxed">
-                        <?= $feature['description'] ?>
+                        <?= e($feature['description']) ?>
                     </p>
                 </div>
             <?php endforeach; ?>

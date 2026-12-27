@@ -4,9 +4,9 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-    <meta name="description" content="Welcome to <?= $title ?>">
+    <meta name="description" content="Welcome to <?= e($title) ?>">
 
-    <title><?= $title ?></title>
+    <title><?= e($title) ?></title>
 
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -59,10 +59,10 @@
             <!-- Header section -->
             <div class="text-center mb-12">
                 <h1 class="text-5xl md:text-7xl font-bold tracking-tight mb-6 gradient-text">
-                    <?= $title ?>
+                    <?= e($title) ?>
                 </h1>
                 <p class="text-lg md:text-xl text-slate-400 max-w-2xl mx-auto leading-relaxed">
-                    <?= $text ?>
+                    <?= e($text) ?>
                 </p>
             </div>
 
@@ -118,21 +118,21 @@
                     <div class="w-12 h-12 rounded-full bg-gradient-to-tr from-blue-500 to-purple-500 p-0.5">
                         <div
                             class="w-full h-full rounded-full bg-[#0f172a] flex items-center justify-center border border-white/20 overflow-hidden">
-                            <span class="font-bold text-lg"><?= substr($author, 0, 1) ?></span>
+                            <span class="font-bold text-lg"><?= e(mb_substr($author, 0, 1)) ?></span>
                         </div>
                     </div>
                     <div>
-                        <h4 class="text-white font-semibold"><?= $author ?></h4>
-                        <p class="text-sm text-slate-500"><?= $role ?></p>
+                        <h4 class="text-white font-semibold"><?= e($author) ?></h4>
+                        <p class="text-sm text-slate-500"><?= e($role) ?></p>
                     </div>
                 </div>
                 <div class="flex gap-4">
                     <a href="features"
                         class="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all text-sm font-medium">View
                         Features</a>
-                    <a href="<?= $linkedin ?>" target="_blank"
+                    <a href="<?= e($linkedin) ?>" target="_blank"
                         class="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all text-sm font-medium">LinkedIn</a>
-                    <a href="<?= $github ?>" target="_blank"
+                    <a href="<?= e($github) ?>" target="_blank"
                         class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 transition-all text-sm font-medium shadow-lg shadow-blue-500/20">GitHub
                         Project</a>
                 </div>

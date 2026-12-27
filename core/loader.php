@@ -59,20 +59,30 @@ if (!function_exists('e')) {
     /**
      * Escape HTML for safe output (XSS protection)
      */
-    function e(string $value): string
+    function e(string|int|float|bool|null $value): string
     {
-        return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+        return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 }
 
 /**
  * 7. Global Exception & Error Handling
+ * Always report everything so it reaches the log; only the display
+ * of errors depends on DEBUG.
  */
 $isDebug = DEBUG;
-error_reporting($isDebug ? E_ALL : 0);
+error_reporting(E_ALL);
 ini_set('display_errors', $isDebug ? '1' : '0');
 ini_set('log_errors', '1');
-ini_set('error_log', ABSPATH . '/logs/php_error.log');
+
+$logDir = ABSPATH . '/logs';
+if (!is_dir($logDir)) {
+    @mkdir($logDir, 0775, true);
+}
+if (is_dir($logDir) && is_writable($logDir)) {
+    ini_set('error_log', $logDir . '/php_error.log');
+}
+// Otherwise PHP keeps its default error_log (stderr / web server log)
 
 try {
     // 8. Load Application Routes

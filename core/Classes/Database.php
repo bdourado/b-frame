@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace BFrame\Core;
 
+use InvalidArgumentException;
 use PDO;
 use PDOException;
 use PDOStatement;
@@ -116,14 +117,20 @@ class Database
      */
     public static function select(string $table, array $conditions = [], string $fields = '*'): array
     {
-        $sql = "SELECT $fields FROM `$table`";
+        $columns = trim($fields) === '*'
+            ? '*'
+            : implode(', ', array_map(
+                fn(string $field) => self::quoteIdentifier(trim($field)),
+                explode(',', $fields)
+            ));
+
+        $sql = "SELECT $columns FROM " . self::quoteIdentifier($table);
         $params = [];
 
         if (!empty($conditions)) {
             $where = [];
             foreach ($conditions as $key => $value) {
-                // Use backticks to escape column names for SQL safety
-                $where[] = "`$key` = :$key";
+                $where[] = self::quoteIdentifier((string) $key) . " = :$key";
                 $params[$key] = $value;
             }
             $sql .= " WHERE " . implode(' AND ', $where);
@@ -139,13 +146,35 @@ class Database
      */
     public static function insert(string $table, array $data): bool
     {
-        $keys = array_keys($data);
-        $fields = '`' . implode('`, `', $keys) . '`';
+        if (empty($data)) {
+            throw new InvalidArgumentException('Insert data cannot be empty.');
+        }
+
+        $keys = array_map('strval', array_keys($data));
+        $fields = implode(', ', array_map(self::quoteIdentifier(...), $keys));
         $placeholders = ':' . implode(', :', $keys);
 
-        $sql = "INSERT INTO `$table` ($fields) VALUES ($placeholders)";
+        $sql = 'INSERT INTO ' . self::quoteIdentifier($table) . " ($fields) VALUES ($placeholders)";
 
         return self::query($sql, $data) instanceof PDOStatement;
+    }
+
+    /**
+     * Validates a table/column name and quotes it for the active driver.
+     * Identifiers can't be bound as parameters, so anything outside
+     * [A-Za-z_][A-Za-z0-9_]* is rejected instead of being escaped.
+     *
+     * @throws InvalidArgumentException If the identifier is not a plain name.
+     */
+    public static function quoteIdentifier(string $identifier): string
+    {
+        if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $identifier)) {
+            throw new InvalidArgumentException("Invalid SQL identifier [$identifier].");
+        }
+
+        $driver = defined('DB_DRIVER') ? DB_DRIVER : 'mysql';
+
+        return $driver === 'pgsql' ? "\"$identifier\"" : "`$identifier`";
     }
 
     /**

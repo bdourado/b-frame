@@ -1,0 +1,10 @@
+# BFrame - front controller
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Serve real files inside public/ (assets, uploads)
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    # Everything else goes through index.php
+    RewriteRule ^ index.php [L,QSA]
+</IfModule>
