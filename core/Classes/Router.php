@@ -4,14 +4,22 @@ declare(strict_types=1);
 
 namespace BFrame\Core;
 
+use BFrame\Core\Attributes\Route;
 use BFrame\Core\Enums\HttpMethod;
+use FilesystemIterator;
+use LogicException;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use ReflectionClass;
 use RuntimeException;
 use Throwable;
 
 /**
  * Class Router
- * * A high-performance, centralized routing engine for the BFrame framework.
- * Supports static routes, dynamic parameters, and API-aware error handling.
+ * * A small routing engine for the BFrame framework.
+ * Routes come from app/routes.php (Router::get/post) and/or from #[Route]
+ * attributes on controller methods (Router::registerControllers()).
+ * Supports dynamic parameters and API-aware error handling.
  */
 class Router
 {
@@ -37,8 +45,87 @@ class Router
     }
 
     /**
+     * Registers every route declared with #[Route] on controller methods.
+     *
+     * Scans $directory recursively, maps each file to a class name following
+     * PSR-4 (app/Controllers/Api/TestController.php → ...\Controllers\Api\TestController)
+     * and reads the attributes with Reflection.
+     *
+     * Call it in app/routes.php. Routes declared manually before the call are
+     * matched first, since the router uses "first match wins".
+     *
+     * @throws LogicException If #[Route] is put on a method the router can't call.
+     */
+    public static function registerControllers(
+        string $directory = ABSPATH . '/app/Controllers',
+        string $namespace = 'BFrame\\App\\Controllers'
+    ): void {
+        if (!is_dir($directory)) {
+            return;
+        }
+
+        $directory = rtrim($directory, '/\\');
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS));
+        $classes = [];
+
+        foreach ($files as $file) {
+            if ($file->getExtension() !== 'php') {
+                continue;
+            }
+
+            $relative = substr($file->getPathname(), strlen($directory) + 1, -4); // strip dir and ".php"
+            $classes[] = $namespace . '\\' . str_replace(['/', '\\'], '\\', $relative);
+        }
+
+        sort($classes); // Filesystem order isn't guaranteed; keep registration deterministic
+
+        foreach ($classes as $class) {
+            if (class_exists($class)) {
+                self::registerController($class);
+            }
+        }
+    }
+
+    /**
+     * Registers the #[Route] attributes of a single controller class.
+     *
+     * @param class-string $class
+     */
+    public static function registerController(string $class): void
+    {
+        $reflection = new ReflectionClass($class);
+
+        if ($reflection->isAbstract()) {
+            return;
+        }
+
+        foreach ($reflection->getMethods() as $method) {
+            $attributes = $method->getAttributes(Route::class);
+
+            if ($attributes === []) {
+                continue;
+            }
+
+            if (!$method->isPublic() || $method->isStatic() || $method->isConstructor()) {
+                throw new LogicException(
+                    "#[Route] on [$class::{$method->getName()}] needs a public, non-static method."
+                );
+            }
+
+            foreach ($attributes as $attribute) {
+                /** @var Route $route */
+                $route = $attribute->newInstance();
+                // Leading "\" marks a fully-qualified name, so execute() won't prefix it
+                self::addRoute($route->method, $route->path, '\\' . ltrim($class, '\\') . '@' . $method->getName());
+            }
+        }
+    }
+
+    /**
      * Normalizes paths and converts curly-brace placeholders into Named Regex Groups.
      * Example: /user/{id} becomes #^user/(?P<id>[^/]+)$#D
+     *
+     * @throws LogicException If the same method and path were already registered.
      */
     private static function addRoute(HttpMethod $method, string $path, string $handler): void
     {
@@ -46,10 +133,21 @@ class Router
 
         // Convert {param} to (?P<param>[^/]+)
         $pattern = preg_replace('/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/', '(?P<$1>[^/]+)', $path);
+        $pattern = "#^" . $pattern . "$#D"; // 'D' modifier prevents newline bypass
+
+        // A duplicate would silently never run (first match wins), so fail loudly instead
+        foreach (self::$routes as $existing) {
+            if ($existing['method'] === $method && $existing['pattern'] === $pattern) {
+                throw new LogicException(
+                    "Route [{$method->value} /$path] is already registered by [{$existing['handler']}]; "
+                    . "[$handler] would never run."
+                );
+            }
+        }
 
         self::$routes[] = [
             'method' => $method,
-            'pattern' => "#^" . ($pattern === '' ? '' : $pattern) . "$#D", // 'D' modifier prevents newline bypass
+            'pattern' => $pattern,
             'handler' => $handler
         ];
     }
@@ -103,8 +201,11 @@ class Router
 
         [$controllerName, $method] = explode('@', $handler);
 
-        // Prepend default namespace if it's a short class name
-        if (!str_contains($controllerName, 'BFrame\\')) {
+        // "\Full\Class\Name" is absolute; otherwise prepend the default namespace
+        // to short names ("HomeController", "Api\TestController")
+        if (str_starts_with($controllerName, '\\')) {
+            $controllerName = ltrim($controllerName, '\\');
+        } elseif (!str_starts_with($controllerName, 'BFrame\\')) {
             $controllerName = "BFrame\\App\\Controllers\\$controllerName";
         }
 

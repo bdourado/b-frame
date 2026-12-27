@@ -25,20 +25,16 @@ Router::get('/', 'HomeController@index');
 Router::get('/features', 'FeaturesController@index');
 
 
-// --- API Routes ---
+// --- Attribute Routes ---
 
 /**
- * API Test Group
- * Example of handling different HTTP verbs for the same endpoint
+ * Registers every #[Route] declared on controller methods in app/Controllers.
+ * Example: app/Controllers/Api/TestController.php
+ *
+ *     #[Route('/api/test')]                             → GET  /api/test
+ *     #[Route('/api/test', method: HttpMethod::POST)]   → POST /api/test
+ *
+ * Manual routes above are matched first. Registering the same method + path
+ * twice (here or in an attribute) throws a LogicException.
  */
-Router::get('/api/test', 'Api\TestController@index');
-Router::post('/api/test', 'Api\TestController@create');
-
-
-// --- System Routes ---
-
-/**
- * Fallback Route (Optional)
- * You can define a custom 404 handler here if your Router supports it
- */
-// Router::any('/404', 'ErrorController@notFound');
+Router::registerControllers();
